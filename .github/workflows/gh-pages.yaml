@@ -16,6 +16,8 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
     - uses: actions/checkout@v4
       with:
@@ -27,10 +29,14 @@ jobs:
         hugo-version: latest
         extended: true
 
+    - name: Install Dart Sass
+      run: sudo snap install dart-sass
+
     - name: Build
       run: hugo --minify
 
     - name: Deploy
+      if: github.event_name != 'pull_request'
       uses: peaceiris/actions-gh-pages@v4
       with:
         github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -39,4 +45,4 @@ jobs:
         force_orphan: true
         user_name: 'github-actions[bot]'
         user_email: 'github-actions[bot]@users.noreply.github.com'
-        commit_message: ${{ github.event.head_commit.message }}
+        commit_message: ${{ github.event.head_commit.message || 'Auto deploy' }}
