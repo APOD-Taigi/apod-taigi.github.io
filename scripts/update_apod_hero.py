@@ -51,16 +51,26 @@ def find_new_image_url(date_str):
                     if re.search(r"\.(jpg|jpeg|png|gif|webp)(\?|$)", m, re.IGNORECASE)
                 ]
                 if img_matches:
-                    raw_url = img_matches[0]
-                    # 去除原本的查詢參數，並統一轉為 dynamicimage 縮圖網址（寬度上限 1080px）
-                    base_url = raw_url.split("?")[0]
+                # 去除查詢參數並保持順序去重複
+                seen = set()
+                unique_urls = []
+                for m in img_matches:
+                    base_url = m.split("?")[0]
+                    if base_url in seen:
+                        continue
+                    seen.add(base_url)
                     dyn_url = base_url.replace(
                         "/content/dam/science/cds/apod/",
                         "/dynamicimage/assets/science/cds/apod/",
                     )
                     if not base_url.lower().endswith(".gif"):
-                        return f"{dyn_url}?w=1080&fit=clip", "OK"
-                    return base_url, "OK (GIF)"
+                        unique_urls.append(f"{dyn_url}?w=1080&fit=clip")
+                    else:
+                        unique_urls.append(base_url)
+
+                if len(unique_urls) >= 2:
+                    return unique_urls[:2], "OK (雙圖)"
+                return unique_urls[:1], "OK"
             return None, f"找到文章但無圖片: {item.get('link')}"
 
     return None, "API 查無精準日期"
