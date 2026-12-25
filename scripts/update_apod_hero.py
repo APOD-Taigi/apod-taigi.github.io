@@ -51,26 +51,26 @@ def find_new_image_url(date_str):
                     if re.search(r"\.(jpg|jpeg|png|gif|webp)(\?|$)", m, re.IGNORECASE)
                 ]
                 if img_matches:
-                # 去除查詢參數並保持順序去重複
-                seen = set()
-                unique_urls = []
-                for m in img_matches:
-                    base_url = m.split("?")[0]
-                    if base_url in seen:
-                        continue
-                    seen.add(base_url)
-                    dyn_url = base_url.replace(
-                        "/content/dam/science/cds/apod/",
-                        "/dynamicimage/assets/science/cds/apod/",
-                    )
-                    if not base_url.lower().endswith(".gif"):
-                        unique_urls.append(f"{dyn_url}?w=1080&fit=clip")
-                    else:
-                        unique_urls.append(base_url)
+                    # 去除查詢參數並保持順序去重複
+                    seen = set()
+                    unique_urls = []
+                    for m in img_matches:
+                        base_url = m.split("?")[0]
+                        if base_url in seen:
+                            continue
+                        seen.add(base_url)
+                        dyn_url = base_url.replace(
+                            "/content/dam/science/cds/apod/",
+                            "/dynamicimage/assets/science/cds/apod/",
+                        )
+                        if not base_url.lower().endswith(".gif"):
+                            unique_urls.append(f"{dyn_url}?w=1080&fit=clip")
+                        else:
+                            unique_urls.append(base_url)
 
-                if len(unique_urls) >= 2:
-                    return unique_urls[:2], "OK (雙圖)"
-                return unique_urls[:1], "OK"
+                    if len(unique_urls) >= 2:
+                        return unique_urls[:2], "OK (雙圖)"
+                    return unique_urls[:1], "OK"
             return None, f"找到文章但無圖片: {item.get('link')}"
 
     return None, "API 查無精準日期"
@@ -116,14 +116,23 @@ def main():
             continue
 
         old_url = m_hero.group(2)
-        new_url, status = find_new_image_url(date_str)
+        urls, status = find_new_image_url(date_str)
 
         print(f"[{date_str}] {status}")
         print(f"  舊: {old_url}")
-        if new_url:
-            print(f"  新: {new_url}")
+        if urls:
+            hero_url = urls[0]
+            compare_url = urls[1] if len(urls) >= 2 else None
+
+            print(f"  新 hero: {hero_url}")
+            if compare_url:
+                print(f"  新 hero_compare: {compare_url}")
+
             if not dry_run:
-                new_content = content.replace(old_url, new_url, 1)
+                new_lines = f"{m_hero.group(1)}{hero_url}"
+                if compare_url and not re.search(r"^hero_compare:", content, re.MULTILINE):
+                    new_lines += f"\nhero_compare: {compare_url}"
+                new_content = content.replace(m_hero.group(0), new_lines, 1)
                 with open(path, "w", encoding="utf-8") as f:
                     f.write(new_content)
                 updated += 1
