@@ -12,6 +12,7 @@ summary:
 
 - 原始文章：[{title}]({url})
 - {credit}{special_notice}
+- 作者 kah 編者：[Robert Nemiroff][Robert Nemiroff] ([MTU][MTU]) & [Jerry Bonnell][Jerry Bonnell] ([UMCP][UMCP])
 - 台文翻譯：[An-Li Tsai][An-Li Tsai] ([TARA][TARA])
 
 
@@ -49,6 +50,11 @@ summary:
 
 [An-Li Tsai]: mailto:thianbun.taigi@gmail.com
 [TARA]: https://tara.tw
+
+[Robert Nemiroff]: https://www.mtu.edu/physics/department/faculty/nemiroff/
+[MTU]: https://www.mtu.edu/physics/
+[Jerry Bonnell]: https://inspirehep.net/authors/1073087
+[UMCP]: https://www.astro.umd.edu/
 
 [Copyright]: https://apod.nasa.gov/apod/fap/lib/about_apod.html#srapply
 [License3]: https://creativecommons.org/licenses/by-nc-nd/3.0/
