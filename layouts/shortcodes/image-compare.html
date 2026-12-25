@@ -1,0 +1,69 @@
+{{- $id := printf "img-cmp-%d" .Ordinal -}}
+{{- $img1 := .Get "img1" -}}
+{{- $img2 := .Get "img2" -}}
+{{- $alt := .Get "alt" | default "APOD image comparison" -}}
+{{- $hint := .Get "hint" | default "滑鼠移入或點擊切換註解圖" -}}
+
+<figure class="apod-compare" id="{{ $id }}" data-active="1" role="button" tabindex="0" aria-label="{{ $hint }}">
+  <div class="apod-compare-stage">
+    <img src="{{ $img1 }}" alt="{{ $alt }}" class="apod-img-1" loading="lazy" decoding="async" />
+    <img src="{{ $img2 }}" alt="{{ $alt }} (annotated)" class="apod-img-2" loading="lazy" decoding="async" />
+  </div>
+  <figcaption class="apod-compare-caption">{{ $hint }}</figcaption>
+</figure>
+
+<style>
+  .apod-compare {
+    margin: 1.5rem 0;
+    cursor: pointer;
+    user-select: none;
+  }
+  .apod-compare-stage {
+    position: relative;
+    display: grid;
+    overflow: hidden;
+  }
+  /* 兩張圖疊在同一個 Grid 格子里，自動以較高者決定容器高度，不會版面跳動 */
+  .apod-compare-stage img {
+    grid-area: 1 / 1;
+    width: 100%;
+    height: auto;
+    display: block;
+    transition: opacity 0.15s ease;
+  }
+  .apod-compare-stage .apod-img-2 {
+    opacity: 0;
+  }
+  /* 電腦版滑鼠移入，或點擊切換後顯示第 2 張 */
+  @media (hover: hover) {
+    .apod-compare:hover .apod-img-2 {
+      opacity: 1;
+    }
+  }
+  .apod-compare[data-active="2"] .apod-img-2 {
+    opacity: 1;
+  }
+  .apod-compare-caption {
+    text-align: center;
+    font-size: 0.85rem;
+    opacity: 0.75;
+    margin-top: 0.4rem;
+  }
+</style>
+
+<script>
+  (function () {
+    const el = document.getElementById("{{ $id }}");
+    if (!el) return;
+    const toggle = () => {
+      el.dataset.active = el.dataset.active === "1" ? "2" : "1";
+    };
+    el.addEventListener("click", toggle);
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        toggle();
+      }
+    });
+  })();
+</script>
