@@ -51,22 +51,23 @@ def find_new_image_url(date_str):
                     if re.search(r"\.(jpg|jpeg|png|gif|webp)(\?|$)", m, re.IGNORECASE)
                 ]
                 if img_matches:
-                    # 去除查詢參數並保持順序去重複
+                    # 先統一轉換路徑與去除查詢參數，再去重複
                     seen = set()
                     unique_urls = []
                     for m in img_matches:
                         base_url = m.split("?")[0]
-                        if base_url in seen:
-                            continue
-                        seen.add(base_url)
                         dyn_url = base_url.replace(
                             "/content/dam/science/cds/apod/",
                             "/dynamicimage/assets/science/cds/apod/",
                         )
+                        if dyn_url in seen:
+                            continue
+                        seen.add(dyn_url)
+
                         if not base_url.lower().endswith(".gif"):
                             unique_urls.append(f"{dyn_url}?w=1080&fit=clip")
                         else:
-                            unique_urls.append(base_url)
+                            unique_urls.append(dyn_url)
 
                     if len(unique_urls) >= 2:
                         return unique_urls[:2], "OK (雙圖)"
