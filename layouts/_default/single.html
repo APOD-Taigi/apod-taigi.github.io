@@ -24,7 +24,7 @@
                   <img src="{{ .Params.hero }}" alt="{{ .Title }}" class="post_thumbnail apod-img-1" loading="lazy" decoding="async">
                   <img src="{{ .Params.hero_compare }}" alt="{{ .Title }} (annotated)" class="post_thumbnail apod-img-2" loading="lazy" decoding="async">
                 </div>
-                <figcaption class="apod-compare-caption">滑鼠徙過影像看覓咧</figcaption>
+                <figcaption class="apod-compare-caption">↑ 滑鼠徙看覓咧 ↑</figcaption>
               </figure>
               <style>
                 .apod-compare { margin: 0 0 1.5rem 0; cursor: pointer; user-select: none; }
@@ -42,7 +42,14 @@
                   .apod-compare:hover .apod-img-2 { opacity: 1; }
                 }
                 .apod-compare[data-active="2"] .apod-img-2 { opacity: 1; }
-                .apod-compare-caption { text-align: center; font-size: 0.85rem; opacity: 0.75; margin-top: 0.4rem; }
+                .apod-compare-caption {
+                  text-align: center;
+                  font-size: 0.85rem;
+                  opacity: 0.75;
+                  margin-top: 0.15rem; /* 原本是 0.4rem，想再貼近一點可以改成 0 或負值如 -0.2rem */
+                  margin-bottom: 0;
+                  line-height: 1.3;
+                }
               </style>
               <script>
                 document.querySelectorAll(".apod-compare").forEach((el) => {
