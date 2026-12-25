@@ -18,7 +18,49 @@
               <iframe src="https://player.vimeo.com/video/{{ $videoId }}?title=0&byline=0&portrait=0" allow="fullscreen" allowfullscreen></iframe>
             </div>
           {{ else }}
-            <img src="{{ .Params.hero }}" alt="{{ .Title }}" class="post_thumbnail">
+            {{ if .Params.hero_compare }}
+              <figure class="apod-compare" data-active="1" role="button" tabindex="0" aria-label="滑鼠移入或點擊切換原圖／標註版">
+                <div class="apod-compare-stage">
+                  <img src="{{ .Params.hero }}" alt="{{ .Title }}" class="post_thumbnail apod-img-1" loading="lazy" decoding="async">
+                  <img src="{{ .Params.hero_compare }}" alt="{{ .Title }} (annotated)" class="post_thumbnail apod-img-2" loading="lazy" decoding="async">
+                </div>
+                <figcaption class="apod-compare-caption">滑鼠移入或點擊圖片，切換原圖／標註版</figcaption>
+              </figure>
+              <style>
+                .apod-compare { margin: 0 0 1.5rem 0; cursor: pointer; user-select: none; }
+                .apod-compare-stage { position: relative; display: grid; overflow: hidden; }
+                .apod-compare-stage img {
+                  grid-area: 1 / 1;
+                  width: 100%;
+                  height: auto;
+                  display: block;
+                  margin: 0;
+                  transition: opacity 0.15s ease;
+                }
+                .apod-compare-stage .apod-img-2 { opacity: 0; }
+                @media (hover: hover) {
+                  .apod-compare:hover .apod-img-2 { opacity: 1; }
+                }
+                .apod-compare[data-active="2"] .apod-img-2 { opacity: 1; }
+                .apod-compare-caption { text-align: center; font-size: 0.85rem; opacity: 0.75; margin-top: 0.4rem; }
+              </style>
+              <script>
+                document.querySelectorAll(".apod-compare").forEach((el) => {
+                  const toggle = () => {
+                    el.dataset.active = el.dataset.active === "1" ? "2" : "1";
+                  };
+                  el.addEventListener("click", toggle);
+                  el.addEventListener("keydown", (e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      toggle();
+                    }
+                  });
+                });
+              </script>
+            {{ else }}
+              <img src="{{ .Params.hero }}" alt="{{ .Title }}" class="post_thumbnail">
+            {{ end }}
           {{ end }}
         {{ end }}
           {{ .Content }}
