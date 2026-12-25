@@ -19,12 +19,12 @@
             </div>
           {{ else }}
             {{ if .Params.hero_compare }}
-              <figure class="apod-compare" data-active="1" role="button" tabindex="0" aria-label="滑鼠移入或點擊切換原圖／標註版">
+              <figure class="apod-compare" data-active="1" role="button" tabindex="0" aria-label="滑鼠徙過影像看覓咧">
                 <div class="apod-compare-stage">
                   <img src="{{ .Params.hero }}" alt="{{ .Title }}" class="post_thumbnail apod-img-1" loading="lazy" decoding="async">
                   <img src="{{ .Params.hero_compare }}" alt="{{ .Title }} (annotated)" class="post_thumbnail apod-img-2" loading="lazy" decoding="async">
                 </div>
-                <figcaption class="apod-compare-caption">滑鼠移入或點擊圖片，切換原圖／標註版</figcaption>
+                <figcaption class="apod-compare-caption">滑鼠徙過影像看覓咧</figcaption>
               </figure>
               <style>
                 .apod-compare { margin: 0 0 1.5rem 0; cursor: pointer; user-select: none; }
