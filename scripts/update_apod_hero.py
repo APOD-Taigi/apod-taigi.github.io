@@ -29,7 +29,13 @@ def find_new_image_url(date_str):
     iso_prefix = dt.strftime("%Y-%m-%d")    # e.g., 2025-09-01
 
     search_key = f"apod-{year}-{month_name}-{day}"
-    api_url = f"https://science.nasa.gov/wp-json/wp/v2/image-article?search={search_key}&per_page=10"
+    from datetime import timedelta
+    after = (dt - timedelta(days=2)).strftime("%Y-%m-%dT00:00:00")
+    before = (dt + timedelta(days=2)).strftime("%Y-%m-%dT23:59:59")
+    api_url = (
+        f"https://science.nasa.gov/wp-json/wp/v2/image-article"
+        f"?after={after}&before={before}&per_page=20"
+    )
 
     try:
         items = fetch_json(api_url)
@@ -37,7 +43,10 @@ def find_new_image_url(date_str):
         return None, f"API 錯誤: {e}"
 
     for item in items:
-        if item.get("date", "").startswith(iso_prefix):
+        slug = item.get("slug", "")
+        if "apod" not in slug.lower():
+            continue
+        if item.get("date", "").startswith(iso_prefix) or slug == search_key or slug.startswith(f"{search_key}-"):
             html = item.get("content", {}).get("rendered", "")
             # 同時支援 content/dam 與 dynamicimage/assets 兩種 NASA 圖庫路徑
             matches = re.findall(
@@ -111,8 +120,12 @@ def main():
         with open(path, "r", encoding="utf-8") as f:
             content = f.read()
 
-        # 只處理 hero: 還是指向 apod.nasa.gov 的檔案
-        m_hero = re.search(r"^(hero:\s*)(https://apod\.nasa\.gov/apod/image/\S+)", content, re.MULTILINE)
+        # 只處理 hero: 還是指向 apod.nasa.gov 的檔案（含 fap/ 子路徑）
+        m_hero = re.search(
+            r"^(hero:\s*)(https://apod\.nasa\.gov/apod/(?:fap/)?image/\S+)",
+            content,
+            re.MULTILINE,
+        )
         if not m_hero:
             continue
 
@@ -120,7 +133,7 @@ def main():
         urls, status = find_new_image_url(date_str)
 
         print(f"[{date_str}] {status}")
-        print(f"  舊: {old_url}")
+        print(f"  舊 hero: {old_url}")
         if urls:
             hero_url = urls[0]
             compare_url = urls[1] if len(urls) >= 2 else None
