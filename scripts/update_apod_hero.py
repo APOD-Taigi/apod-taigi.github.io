@@ -30,58 +30,64 @@ def find_new_image_url(date_str):
 
     search_key = f"apod-{year}-{month_name}-{day}"
     from datetime import timedelta
-    after = (dt - timedelta(days=2)).strftime("%Y-%m-%dT00:00:00")
-    before = (dt + timedelta(days=2)).strftime("%Y-%m-%dT23:59:59")
+    after = (dt - timedelta(days=1)).strftime("%Y-%m-%dT00:00:00")
+    before = (dt + timedelta(days=1)).strftime("%Y-%m-%dT23:59:59")
     api_url = (
         f"https://science.nasa.gov/wp-json/wp/v2/image-article"
-        f"?after={after}&before={before}&per_page=20"
+        f"?after={after}&before={before}&per_page=100"
     )
 
-    try:
-        items = fetch_json(api_url)
-    except Exception as e:
-        return None, f"API 錯誤: {e}"
+    for page in (1, 2, 3):
+        paged_url = f"{api_url}&page={page}"
+        try:
+            items = fetch_json(paged_url)
+        except Exception as e:
+            if page == 1:
+                return None, f"API 錯誤: {e}"
+            break
+        if not items:
+            break
 
-    for item in items:
-        slug = item.get("slug", "")
-        if "apod" not in slug.lower():
-            continue
-        if item.get("date", "").startswith(iso_prefix) or slug == search_key or slug.startswith(f"{search_key}-"):
-            html = item.get("content", {}).get("rendered", "")
-            # 同時支援 content/dam 與 dynamicimage/assets 兩種 NASA 圖庫路徑
-            matches = re.findall(
-                r'https://assets\.science\.nasa\.gov/(?:content/dam|dynamicimage/assets)/science/cds/apod/[^"\'\s<>\\]+',
-                html,
-            )
-            if matches:
-                cleaned = [m.replace("\\/", "/") for m in matches]
-                img_matches = [
-                    m for m in cleaned
-                    if re.search(r"\.(jpg|jpeg|png|gif|webp)(\?|$)", m, re.IGNORECASE)
-                ]
-                if img_matches:
-                    # 先統一轉換路徑與去除查詢參數，再去重複
-                    seen = set()
-                    unique_urls = []
-                    for m in img_matches:
-                        base_url = m.split("?")[0]
-                        dyn_url = base_url.replace(
-                            "/content/dam/science/cds/apod/",
-                            "/dynamicimage/assets/science/cds/apod/",
-                        )
-                        if dyn_url in seen:
-                            continue
-                        seen.add(dyn_url)
+        for item in items:
+            slug = item.get("slug", "")
+            if "apod" not in slug.lower():
+                continue
+            if item.get("date", "").startswith(iso_prefix) or slug == search_key or slug.startswith(f"{search_key}-"):
+                html = item.get("content", {}).get("rendered", "")
+                # 同時支援 content/dam 與 dynamicimage/assets 兩種 NASA 圖庫路徑
+                matches = re.findall(
+                    r'https://assets\.science\.nasa\.gov/(?:content/dam|dynamicimage/assets)/science/cds/apod/[^"\'\s<>\\]+',
+                    html,
+                )
+                if matches:
+                    cleaned = [m.replace("\\/", "/") for m in matches]
+                    img_matches = [
+                        m for m in cleaned
+                        if re.search(r"\.(jpg|jpeg|png|gif|webp)(\?|$)", m, re.IGNORECASE)
+                    ]
+                    if img_matches:
+                        # 先統一轉換路徑與去除查詢參數，再去重複
+                        seen = set()
+                        unique_urls = []
+                        for m in img_matches:
+                            base_url = m.split("?")[0]
+                            dyn_url = base_url.replace(
+                                "/content/dam/science/cds/apod/",
+                                "/dynamicimage/assets/science/cds/apod/",
+                            )
+                            if dyn_url in seen:
+                                continue
+                            seen.add(dyn_url)
 
-                        if not base_url.lower().endswith(".gif"):
-                            unique_urls.append(f"{dyn_url}?w=1080&fit=clip")
-                        else:
-                            unique_urls.append(dyn_url)
+                            if not base_url.lower().endswith(".gif"):
+                                unique_urls.append(f"{dyn_url}?w=1080&fit=clip")
+                            else:
+                                unique_urls.append(dyn_url)
 
-                    if len(unique_urls) >= 2:
-                        return unique_urls[:2], "OK (雙圖)"
-                    return unique_urls[:1], "OK"
-            return None, f"找到文章但無圖片: {item.get('link')}"
+                        if len(unique_urls) >= 2:
+                            return unique_urls[:2], "OK (雙圖)"
+                        return unique_urls[:1], "OK"
+                return None, f"找到文章但無圖片: {item.get('link')}"
 
     return None, "API 查無精準日期"
 
