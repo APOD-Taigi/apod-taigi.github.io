@@ -20,6 +20,46 @@ def fetch_json(url):
     with urllib.request.urlopen(req, timeout=15) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
+def extract_images_from_item(item, source_tag=""):
+    """從單一 WordPress API item 抽出圖片網址，統一轉為 dynamicimage 路徑"""
+    html = item.get("content", {}).get("rendered", "")
+    matches = re.findall(
+        r'https://assets\.science\.nasa\.gov/(?:content/dam|dynamicimage/assets)/science/cds/apod/[^"\'\s<>\\]+',
+        html,
+    )
+    if not matches:
+        return None, f"找到文章但無圖片: {item.get('link')}"
+
+    cleaned = [m.replace("\\/", "/") for m in matches]
+    img_matches = [
+        m for m in cleaned
+        if re.search(r"\.(jpg|jpeg|png|gif|webp)(\?|$)", m, re.IGNORECASE)
+    ]
+    if not img_matches:
+        return None, f"找到文章但無圖片: {item.get('link')}"
+
+    seen = set()
+    unique_urls = []
+    for m in img_matches:
+        base_url = m.split("?")[0]
+        dyn_url = base_url.replace(
+            "/content/dam/science/cds/apod/",
+            "/dynamicimage/assets/science/cds/apod/",
+        )
+        if dyn_url in seen:
+            continue
+        seen.add(dyn_url)
+
+        if not base_url.lower().endswith(".gif"):
+            unique_urls.append(f"{dyn_url}?w=1080&fit=clip")
+        else:
+            unique_urls.append(dyn_url)
+
+    suffix = f" ({source_tag})" if source_tag else ""
+    if len(unique_urls) >= 2:
+        return unique_urls[:2], f"OK (雙圖{suffix})"
+    return unique_urls[:1], f"OK{suffix}"
+
 def find_new_image_url(date_str):
     """date_str 格式例如 '20250901'"""
     dt = datetime.strptime(date_str, "%Y%m%d")
@@ -36,6 +76,49 @@ def find_new_image_url(date_str):
         f"https://science.nasa.gov/wp-json/wp/v2/image-article"
         f"?after={after}&before={before}&per_page=100"
     )
+
+    def match_item(items, source_tag=""):
+        for item in items:
+            slug = item.get("slug", "")
+            if "apod" not in slug.lower():
+                continue
+            if (
+                item.get("date", "").startswith(iso_prefix)
+                or slug == search_key
+                or slug.startswith(f"{search_key}-")
+            ):
+                return extract_images_from_item(item, source_tag)
+        return None, None
+
+    # 1. 先查日期區間（最多翻 3 頁，防止單日爆 100 筆）
+    for page in (1, 2, 3):
+        try:
+            items = fetch_json(f"{api_url}&page={page}")
+        except Exception as e:
+            if page == 1:
+                return None, f"API 錯誤: {e}"
+            break
+        if not items:
+            break
+        urls, status = match_item(items)
+        if status is not None:
+            return urls, status
+
+    # 2. 備援：日期篩選漏索引時，改用關鍵字 search 查詢
+    search_url = (
+        f"https://science.nasa.gov/wp-json/wp/v2/image-article"
+        f"?search={year}+{month_name}+{day}&per_page=20"
+    )
+    try:
+        search_items = fetch_json(search_url)
+    except Exception as e:
+        return None, f"search 備援 API 錯誤: {e}"
+
+    urls, status = match_item(search_items, "search備援")
+    if status is not None:
+        return urls, status
+
+    return None, "API 查無精準日期"
 
     for page in (1, 2, 3):
         paged_url = f"{api_url}&page={page}"
