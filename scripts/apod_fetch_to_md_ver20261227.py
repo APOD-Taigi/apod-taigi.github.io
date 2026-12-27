@@ -119,12 +119,18 @@ def parse_apod(html, page_url):
             except ValueError:
                 pass
 
-    # 3. 圖片/影片（支援雙圖 hover 偵測）
+    # 3. 圖片/影片（支援單圖、雙圖 hover 偵測、YouTube 標準觀看網址）
     media = hero.select_one(".media-detail-hero__media") or hero
     img_urls, video_url = [], ""
     iframe = media.find("iframe")
     if iframe and re.search(r'youtu|vimeo', iframe.get("src", "")):
-        video_url = iframe["src"]
+        raw_video_url = iframe["src"]
+        # 去掉 ?feature=oembed 之類的查詢參數
+        video_url = urlunsplit(urlsplit(raw_video_url)._replace(query=""))
+        # 如果是 YouTube /embed/ 格式，統一轉成標準觀看網址
+        m = re.search(r'youtube(?:-nocookie)?\.com/embed/([^/?]+)', video_url)
+        if m:
+            video_url = f"https://www.youtube.com/watch?v={m.group(1)}"
     else:
         for a in media.find_all("a", href=True):
             if re.search(r'youtu\.?be|vimeo', a["href"]):
@@ -247,8 +253,8 @@ def to_markdown(data, date_str, yyyymmdd, day):
         special_notice=data.get("special_notice", ""),
     )
 
-    # 如果有第二張圖（hover 比較圖），就自動在 hero: 下一行補上 hero_compare:
-    if data.get("img_compare"):
+    # 非影片且有第二張圖（hover 比較圖）時，自動在 hero: 下一行補上 hero_compare:
+    if not data.get("video_url") and data.get("img_compare"):
         md = re.sub(
             r"^(hero:\s*.+)$",
             rf"\1\nhero_compare: {data['img_compare']}",
