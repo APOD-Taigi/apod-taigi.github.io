@@ -55,6 +55,18 @@ def translate_label(text):
     return text.replace("&", "kah")
 
 
+def normalize_href(raw_href, base_url):
+    """統一處理 mailto: 的 at/dot 還原與相對網址轉換。"""
+    raw_href = raw_href.strip()
+    if raw_href.lower().startswith("mailto:"):
+        addr = raw_href[7:]
+        addr = re.sub(r'\s+at\s+', '@', addr, flags=re.IGNORECASE)
+        addr = re.sub(r'\s+dot\s+', '.', addr, flags=re.IGNORECASE)
+        addr = re.sub(r'\s+', '', addr)
+        return f"mailto:{addr}"
+    return urljoin(base_url, raw_href)
+
+
 def parse_credit(hero, base_url):
     """回傳 (credit 行, refs dict)。"""
     refs = {}
@@ -71,16 +83,7 @@ def parse_credit(hero, base_url):
             if not text or not a.get("href"):
                 continue
             key = ref_key(text)
-            raw_href = a["href"].strip()
-            if raw_href.lower().startswith("mailto:"):
-                addr = raw_href[7:]
-                addr = re.sub(r'\s+at\s+', '@', addr, flags=re.IGNORECASE)
-                addr = re.sub(r'\s+dot\s+', '.', addr, flags=re.IGNORECASE)
-                # 去掉剩餘可能多出來的空白
-                addr = re.sub(r'\s+', '', addr)
-                href = f"mailto:{addr}"
-            else:
-                href = urljoin(base_url, raw_href)
+            href = normalize_href(a["href"], base_url)
             refs.setdefault(key, href)
             a.replace_with(f"[{text}][{key}]")
         body = re.sub(r'\s+', ' ', td.get_text(" ", strip=True))
@@ -116,9 +119,9 @@ def parse_apod(html, page_url):
             except ValueError:
                 pass
 
-    # 3. 圖片/影片
+    # 3. 圖片/影片（支援雙圖 hover 偵測）
     media = hero.select_one(".media-detail-hero__media") or hero
-    img_url, video_url = "", ""
+    img_urls, video_url = [], ""
     iframe = media.find("iframe")
     if iframe and re.search(r'youtu|vimeo', iframe.get("src", "")):
         video_url = iframe["src"]
@@ -127,13 +130,22 @@ def parse_apod(html, page_url):
             if re.search(r'youtu\.?be|vimeo', a["href"]):
                 video_url = a["href"]
                 break
-    img = media.find("img")
-    if img and img.get("src"):
-        parts = urlsplit(urljoin(page_url, img["src"]))
+
+    for img in media.find_all("img"):
+        src = img.get("src") or img.get("data-src")
+        if not src:
+            continue
+        parts = urlsplit(urljoin(page_url, src))
         if parts.path.lower().endswith(".gif"):
-            img_url = urlunsplit(parts._replace(query=""))
+            url_clean = urlunsplit(parts._replace(query=""))
         else:
-            img_url = urlunsplit(parts._replace(query="w=1080&fit=clip"))
+            url_clean = urlunsplit(parts._replace(query="w=1080&fit=clip"))
+        if url_clean not in img_urls:
+            img_urls.append(url_clean)
+
+    # 第一張當作主圖 img_url，第二張當作比較圖 img_compare
+    img_url = img_urls[0] if img_urls else ""
+    img_compare = img_urls[1] if len(img_urls) > 1 else ""
 
     # 4. Credit
     credit_md, credit_refs = parse_credit(hero, page_url)
@@ -156,14 +168,15 @@ def parse_apod(html, page_url):
         refs = {}
         for a in desc.find_all("a", href=True):
             text = a.get_text(" ", strip=True)
-            href = urljoin(page_url, a["href"])
             if not text:
                 continue
             key = ref_key(text)
+            href = normalize_href(a["href"], page_url)
             refs.setdefault(key, href)
             a.replace_with(f"[{text}][{key}]")
 
         explanation_md = mdify(desc.decode_contents(), heading_style="ATX").strip()
+        explanation_md = explanation_md.replace(r"\_", "_")
 
         for key, url in credit_refs.items():
             refs.setdefault(key, url)
@@ -173,8 +186,9 @@ def parse_apod(html, page_url):
     return {
         "title": title,
         "date": page_date,
-        "page_url": page_url,   # 新增這行：紀錄實際抓到的新版文章網址
+        "page_url": page_url,
         "img_url": img_url,
+        "img_compare": img_compare,
         "video_url": video_url,
         "credit": credit_md,
         "explanation": explanation_md,
@@ -232,7 +246,19 @@ def to_markdown(data, date_str, yyyymmdd, day):
         english="",
         special_notice=data.get("special_notice", ""),
     )
-    # 將 explanation 內容插入 ## [English] 段落下，refs 放在文章最後
+
+    # 如果有第二張圖（hover 比較圖），就自動在 hero: 下一行補上 hero_compare:
+    if data.get("img_compare"):
+        md = re.sub(
+            r"^(hero:\s*.+)$",
+            rf"\1\nhero_compare: {data['img_compare']}",
+            md,
+            count=1,
+            flags=re.MULTILINE,
+        )
+        print(f"偵測到雙圖 hover，已加入 hero_compare: {data['img_compare']}")
+
+    # 將 explanation 內容插入 ## [英文] 與 ## [English] 段落下，refs 放在文章最後
     out = []
     inserted_hanlo = False
     inserted_english = False
@@ -293,17 +319,7 @@ if __name__ == "__main__":
         print("網址格式錯誤")
         sys.exit(1)
 
-    # 舊網址轉到首頁（日期對不上）時，改用 API 找該日文章重抓
-    if data["date"] and data["date"].strftime("%Y%m%d") != yyyymmdd:
-        article_url = find_article_url(yyyymmdd)
-        if not article_url:
-            print(f"找不到 {yyyymmdd} 的文章（頁面日期為 {data['date']:%Y-%m-%d}），已中止。")
-            sys.exit(1)
-        print(f"改用文章網址：{article_url}")
-        html, final_url = fetch_apod_html(article_url)
-        data = parse_apod(html, final_url)
-
-# 舊網址轉到首頁（抓不到日期，或日期對不上）時，改用 API 找該日文章並重抓內文
+    # 舊網址轉到首頁（抓不到日期，或日期對不上）時，改用 API 找該日文章並重抓內文
     if not data["date"] or data["date"].strftime("%Y%m%d") != yyyymmdd:
         article_url = find_article_url(yyyymmdd)
         if not article_url:
