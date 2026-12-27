@@ -303,12 +303,15 @@ if __name__ == "__main__":
         html, final_url = fetch_apod_html(article_url)
         data = parse_apod(html, final_url)
 
-    # 如果 final_url 停在首頁，單獨補查一次獨立文章網址覆蓋 page_url（不動到已經抓對的 title 和內文）
-    if "/image-article/" not in data.get("page_url", ""):
+# 舊網址轉到首頁（抓不到日期，或日期對不上）時，改用 API 找該日文章並重抓內文
+    if not data["date"] or data["date"].strftime("%Y%m%d") != yyyymmdd:
         article_url = find_article_url(yyyymmdd)
-        if article_url:
-            print(f"獨立文章網址更新為：{article_url}")
-            data["page_url"] = article_url
+        if not article_url:
+            print(f"找不到 {yyyymmdd} 的文章，已中止。")
+            sys.exit(1)
+        print(f"改用文章網址並重新抓取：{article_url}")
+        html, final_url = fetch_apod_html(article_url)
+        data = parse_apod(html, final_url)
 
     md = to_markdown(data, date_path, yyyymmdd, day)
     save_markdown(md, date_path, yyyymmdd)
